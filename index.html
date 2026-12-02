@@ -1,0 +1,878 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>My Little Garden</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; }
+  html, body { margin: 0; height: 100%; overflow: hidden; font-family: system-ui, sans-serif; touch-action: manipulation; }
+  #game { position: relative; height: 100%; display: flex; flex-direction: column; }
+  #sky { position: relative; flex: 1; background: linear-gradient(#4fb3f0 0%, #8fd3ff 45%, #d8f3ff 85%, #fff6d8 100%); overflow: hidden; transition: filter .6s; }
+  #land { position: absolute; left: 0; right: 0; bottom: 0; width: 100%; height: 62%; pointer-events: none; }
+  .deco-cloud { position: absolute; pointer-events: none; opacity: .85; font-size: clamp(40px, 8vw, 70px); animation: float linear infinite; filter: drop-shadow(0 4px 6px #fff8); }
+  @keyframes float { from { left: -20%; } to { left: 110%; } }
+  #sun::before { content: ''; position: absolute; inset: -30%; border-radius: 50%; background: radial-gradient(circle, #fff7a8aa 0%, #ffe06633 45%, transparent 70%); z-index: -1; animation: pulse 3s ease-in-out infinite; }
+  @keyframes pulse { 50% { transform: scale(1.15); } }
+  #sun, #cloud { z-index: 3; }
+  .bird-deco { position: absolute; pointer-events: none; color: #2b4a6b; font-size: 18px; animation: fly 26s linear infinite; }
+  @keyframes fly { from { left: 110%; translate: 0 0; } 50% { translate: 0 -20px; } to { left: -10%; translate: 0 0; } }
+  #sky.raining { filter: brightness(.8) saturate(.8); }
+  .big { position: absolute; font-size: clamp(60px, 12vw, 110px); cursor: pointer; line-height: 1; transition: transform .2s; }
+  .big:active { transform: scale(.9); }
+  #sun { top: 4%; left: 5%; animation: spin 20s linear infinite; }
+  #cloud { top: 6%; right: 6%; animation: drift 8s ease-in-out infinite alternate; }
+  @keyframes spin { to { rotate: 360deg; } }
+  @keyframes drift { to { translate: -40px 0; } }
+  #bar { flex-shrink: 0; }
+  #sky { min-height: 0; }
+  #soil { position: relative; flex-shrink: 0; height: 30%; min-height: 120px; cursor: pointer;
+    background:
+      radial-gradient(circle at 12% 30%, #ffffff10 0 2px, transparent 3px) 0 0 / 38px 30px,
+      repeating-linear-gradient(180deg, #8d5a2c 0 16px, #7b4c23 16px 19px, #94612f 19px 22px),
+      #8b5a2b;
+    box-shadow: inset 0 -18px 30px #4a2a1080, inset 0 14px 0 #67b844, inset 0 22px 10px -6px #3d7a2a90; }
+  #soil::before { content: ''; position: absolute; left: 0; right: 0; top: -14px; height: 30px; pointer-events: none; z-index: 1;
+    background: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='60' height='30' viewBox='0 0 60 30'><path d='M0 30 L0 16 Q4 4 7 16 Q10 2 14 15 Q17 6 20 16 Q24 0 28 15 Q31 5 35 16 Q38 3 42 15 Q45 7 48 16 Q52 1 55 15 Q58 6 60 16 L60 30 Z' fill='%2367b844'/><path d='M3 30 Q6 12 9 30 M24 30 Q27 9 30 30 M44 30 Q47 12 50 30' fill='%237fd05a'/></svg>") repeat-x bottom / 60px 30px; }
+  .plant { position: absolute; bottom: 30%; translate: -50% 0; z-index: 2; font-size: clamp(44px, 9vw, 84px); line-height: 1; transform-origin: bottom center; transition: font-size .4s; }
+  .plant.s0 { font-size: clamp(22px, 4vw, 34px); }
+  .plant.s1 { font-size: clamp(34px, 6vw, 56px); }
+  .plant.s3.tree { font-size: clamp(80px, 15vw, 140px); }
+  .plant.ripe { animation: ripe 1.4s ease-in-out infinite; }
+  .plant.thirsty::before { content: '💧'; position: absolute; top: -40%; left: 50%; translate: -50% 0; font-size: 38%; background: #fff; border: 3px solid #3d9bff; border-radius: 50%; padding: 4px; animation: beg 1s ease-in-out infinite; }
+  @keyframes beg { 50% { translate: -50% -8px; } }
+  .plant { transition: rotate .6s, font-size .4s; }
+  .plant .em { position: relative; z-index: 1; }
+  .plant .mound { position: absolute; left: 50%; bottom: -8%; translate: -50% 0; width: 110%; height: 26%; border-radius: 50% 50% 40% 40%; background: radial-gradient(ellipse at 50% 30%, #6b3f1a, #4e2c10); box-shadow: 0 3px 4px #0004; z-index: 0; }
+  .plant.s0 .mound { width: 160%; height: 40%; }
+  .plant .em { display: inline-block; filter: grayscale(var(--pale, 0)) brightness(calc(1 - var(--pale, 0) * .15)); transition: filter 1s; }
+  .plant.needsun::before { content: '☀️'; position: absolute; top: -40%; left: 50%; translate: -50% 0; font-size: 38%; background: #fff; border: 3px solid #f5b800; border-radius: 50%; padding: 4px; animation: beg 1s ease-in-out infinite; }
+  .plant.ripe.needsun::after { display: none; }
+  .plant.thirsty.needsun::before { content: '💧'; }
+  .plant.thirsty { rotate: 8deg; }
+  .plant.thirsty .em { filter: grayscale(max(var(--pale, 0), .3)); }
+  .plant.wilted { rotate: 28deg; }
+  .plant.wilted .em { filter: grayscale(max(var(--pale, 0), .7)) brightness(.85); }
+  .plant.wilted::before { border-color: #ff3d3d; animation-duration: .5s; }
+  .plant.ripe.thirsty::after { display: none; }
+  .plant.dead .em { filter: none !important; }
+  .plant.dead { rotate: 0deg; animation: none; }
+  .plant.ripe::after { content: '🧺'; position: absolute; top: -45%; left: 50%; translate: -50% 0; font-size: 40%; background: #fff; border: 3px solid #ff8a3d; border-radius: 50%; padding: 4px; }
+  @keyframes ripe { 25% { rotate: -8deg; } 75% { rotate: 8deg; } }
+  .bounce { animation: bounce .5s; }
+  @keyframes bounce { 30% { transform: scale(1.3, .8); } 60% { transform: scale(.9, 1.2); } }
+  .fx { position: absolute; pointer-events: none; font-size: 36px; animation: rise 1s forwards; }
+  @keyframes rise { to { translate: 0 -80px; opacity: 0; } }
+  .drop { position: absolute; top: -30px; font-size: 26px; pointer-events: none; animation: fall 1.2s linear forwards; }
+  @keyframes fall { to { top: 100%; } }
+  .visitor { position: absolute; left: 0; top: 0; line-height: 0; cursor: pointer; will-change: transform; }
+  .visitor .shadow { position: absolute; left: 18%; right: 18%; bottom: -3%; height: 9%; background: #0004; border-radius: 50%; filter: blur(2px); }
+  .visitor .flip { transition: transform .25s; }
+  .visitor.right .flip { transform: scaleX(-1); }
+  .visitor .body { transform-origin: 50% 90%; }
+  .visitor.walking .body { animation: walk .5s ease-in-out infinite; }
+  .visitor.walking .body.hopper { animation: hop .45s ease-out infinite; }
+  .visitor.grazing:not(.walking) .body { animation: graze 1.2s ease-in-out infinite; animation-duration: 1.2s !important; }
+  .visitor .body.happy { animation: happy .5s !important; }
+  @keyframes walk { 0%, 50%, 100% { transform: translateY(0); } 25%, 75% { transform: translateY(-1.5%); } }
+  .visitor svg { display: block; width: 100%; height: 100%; overflow: visible; }
+  .visitor .leg { transform-box: fill-box; transform-origin: 50% 4%; }
+  .visitor .head { transform-box: fill-box; transform-origin: 85% 90%; transition: transform .4s; }
+  .visitor.walking .leg.a { animation: swing var(--step, .6s) ease-in-out infinite; }
+  .visitor.walking .leg.b { animation: swing var(--step, .6s) ease-in-out infinite reverse; }
+  .visitor.walking .bird .head { animation: peck var(--step, .6s) ease-in-out infinite; }
+  .visitor.grazing:not(.walking) .head { animation: nibble 1.2s ease-in-out infinite; }
+  .visitor.walking .tail { animation: wag calc(var(--step, .6s) * 2) ease-in-out infinite; transform-box: fill-box; transform-origin: 0% 0%; }
+  @keyframes swing { 0%, 100% { transform: rotate(24deg); } 50% { transform: rotate(-24deg); } }
+  @keyframes peck { 0%, 100% { transform: translateX(0); } 50% { transform: translateX(-12%); } }
+  @keyframes nibble { 0%, 100% { transform: rotate(-28deg); } 50% { transform: rotate(-22deg); } }
+  @keyframes wag { 0%, 100% { transform: rotate(-10deg); } 50% { transform: rotate(10deg); } }
+  .visitor.walking .bunny .leg { animation: none; }
+  .visitor.walking .bunny .backleg { animation: kick .45s ease-out infinite; transform-box: fill-box; transform-origin: 30% 20%; }
+  @keyframes kick { 0%, 100% { transform: rotate(0); } 40% { transform: rotate(-35deg) translateX(15%); } }
+  @keyframes hop { 0%, 100% { transform: translateY(0) scale(1.05, .92); } 40% { transform: translateY(-35%) scale(.95, 1.08); } 70% { transform: translateY(-10%); } }
+  @keyframes graze { 0%, 100% { transform: rotate(0); } 30%, 70% { transform: rotate(-12deg) translateY(4%); } 50% { transform: rotate(-9deg) translateY(4%); } }
+  @keyframes happy { 40% { transform: translateY(-25%) scale(1.1); } }
+  #seeds { display: flex; gap: 8px; overflow-x: auto; padding: 4px 4px 8px; width: 100%; scroll-behavior: smooth; }
+  #seeds .btn { flex-shrink: 0; }
+  #tools { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+  #hand { position: fixed; z-index: 30; font-size: 70px; pointer-events: none; display: none; transition: left .8s ease-in-out, top .8s ease-in-out; animation: tapme .8s ease-in-out infinite; filter: drop-shadow(0 4px 4px #0006); }
+  @keyframes tapme { 50% { transform: translateY(14px) scale(.9); } }
+  #tip { position: fixed; z-index: 31; left: 50%; top: 18%; translate: -50% 0; background: #fff; border: 5px solid #ff8a3d; border-radius: 30px; padding: 12px 22px; font-size: clamp(22px, 4.5vw, 34px); font-weight: bold; color: #7a4b16; display: none; text-align: center; box-shadow: 0 8px 20px #0003; max-width: 92vw; }
+  #tip .icons { font-size: clamp(40px, 8vw, 64px); display: block; }
+  #tutBg { position: fixed; inset: 0; z-index: 29; display: none; background: #0003; }
+  .big.glow, .btn.glow, .plant.glow { animation: glow 1s ease-in-out infinite; }
+  @keyframes glow { 50% { filter: drop-shadow(0 0 14px #fff) drop-shadow(0 0 8px #ffdd00); transform: scale(1.12); } }
+  #bar { display: flex; flex-direction: column; gap: 6px; align-items: stretch; padding: 8px; position: relative; z-index: 2;
+    background: repeating-linear-gradient(90deg, #c98d4f 0 90px, #b67a3e 90px 93px), #c98d4f;
+    border-top: 7px solid #8a5a2b; box-shadow: 0 -4px 10px #0003, inset 0 2px 0 #e0aa6e; }
+  .btn { width: clamp(64px, 12vw, 96px); height: clamp(64px, 12vw, 96px); font-size: clamp(34px, 6.5vw, 54px); border-radius: 24px; border: 4px solid #f3e2b8; background: linear-gradient(#fff, #fff4dc); box-shadow: 0 4px 0 #8a5a2b88; cursor: pointer; display: grid; place-items: center; padding: 0; transition: transform .15s; }
+  .btn:active { transform: scale(.9); }
+  .btn.on { border-color: #ff8a3d; background: #ffe2c6; transform: scale(1.08); }
+  .sep { width: 4px; height: 60px; background: #e8d7a8; border-radius: 2px; }
+  #basket { position: absolute; top: 12px; left: 50%; translate: -50% 0; background: #fff9; border-radius: 30px; padding: 6px 18px; font-size: clamp(26px, 5vw, 40px); font-weight: bold; color: #7a4b16; }
+  .screen { position: fixed; inset: 0; z-index: 40; display: none; flex-direction: column; align-items: center; justify-content: flex-start; overflow-y: auto; padding: 18px 12px 30px; background: linear-gradient(#8fd3ff, #c9f0b0); }
+  .screen.show { display: flex; }
+  .screen h1 { margin: 6px 0 16px; font-size: clamp(30px, 7vw, 54px); color: #7a4b16; text-shadow: 0 3px 0 #fff; text-align: center; }
+  #levels { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 14px; width: min(760px, 100%); }
+  .lvl { position: relative; border: 5px solid #f2c14e; border-radius: 28px; background: #fffdf3; padding: 12px 8px 10px; cursor: pointer; text-align: center; box-shadow: 0 6px 0 #e0a93a; transition: transform .15s; font-family: inherit; }
+  .lvl:active { transform: translateY(4px); box-shadow: 0 2px 0 #e0a93a; }
+  .lvl .num { width: 64px; height: 64px; margin: 0 auto 6px; border-radius: 50%; display: grid; place-items: center; font-size: 36px; font-weight: 900; color: #fff; }
+  .lvl .goal { font-size: 26px; line-height: 1.3; min-height: 34px; }
+  .lvl .stars { font-size: 26px; letter-spacing: 2px; }
+  .lvl .stars .off { filter: grayscale(1); opacity: .35; }
+  .lvl .bugs { font-size: 18px; opacity: .8; margin-top: 4px; }
+  .lvl.locked { filter: grayscale(.9); opacity: .6; cursor: default; }
+  .lvl.locked::after { content: '🔒'; position: absolute; inset: 0; display: grid; place-items: center; font-size: 60px; }
+  .lvl.free { grid-column: 1 / -1; display: flex; align-items: center; justify-content: center; gap: 14px; font-size: 40px; padding: 10px; }
+  #basket.goalhud { display: flex; gap: 10px; align-items: center; white-space: nowrap; font-size: clamp(20px, 4.5vw, 34px); }
+  #basket .gi.done { color: #2e9d3a; }
+  #basket .lvtag { background: #ff8a3d; color: #fff; border-radius: 20px; padding: 0 12px; }
+  #win { justify-content: center; background: #0009; }
+  #win .card { background: #fffdf3; border: 6px solid #f2c14e; border-radius: 36px; padding: 20px 30px; text-align: center; animation: popin .5s; }
+  @keyframes popin { from { transform: scale(.3); } 70% { transform: scale(1.1); } }
+  #win .big1 { font-size: 90px; }
+  #win .wstars { font-size: 64px; margin: 6px 0 14px; }
+  #win .wstars span { display: inline-block; animation: popin .5s backwards; }
+  #win .wstars .off { filter: grayscale(1); opacity: .3; }
+  #win .row { display: flex; gap: 16px; justify-content: center; }
+  #win .btn { width: 100px; height: 100px; font-size: 56px; }
+  #confirm { position: fixed; inset: 0; background: #0008; display: none; place-items: center; z-index: 50; }
+  #confirm.show { display: grid; }
+  #confirm div { display: flex; gap: 40px; background: #fff; padding: 30px; border-radius: 30px; }
+  #confirm .btn { width: 120px; height: 120px; font-size: 70px; }
+</style>
+</head>
+<body>
+<div id="game">
+  <div id="sky">
+    <svg id="land" viewBox="0 0 1000 300" preserveAspectRatio="xMidYMax slice">
+      <path d="M0 170 Q120 90 260 150 T520 130 T800 120 T1000 140 V300 H0Z" fill="#b5e3a0"/>
+      <path d="M0 210 Q160 140 330 200 T680 180 T1000 190 V300 H0Z" fill="#93d077"/>
+      <g transform="translate(140 132)">
+        <rect x="0" y="40" width="110" height="80" fill="#c8372d"/><path d="M-10 44 L55 0 L120 44 Z" fill="#8f2620"/>
+        <rect x="35" y="66" width="40" height="54" fill="#fff"/><path d="M37 68 L73 118 M73 68 L37 118" stroke="#c8372d" stroke-width="5"/>
+        <rect x="44" y="20" width="22" height="16" fill="#fff"/><rect x="47" y="23" width="16" height="10" fill="#6b3a1a"/>
+        <rect x="0" y="40" width="110" height="80" fill="none" stroke="#fff" stroke-width="4"/>
+      </g>
+      <g transform="translate(275 150)"><rect x="0" y="0" width="34" height="100" rx="17" fill="#d9d2c4"/><path d="M0 17 a17 17 0 0 1 34 0" fill="#9aa3ad"/></g>
+      <g transform="translate(820 110)"><rect x="-8" y="60" width="16" height="70" fill="#7a4a22"/><circle cx="0" cy="45" r="48" fill="#4fa23a"/><circle cx="-22" cy="30" r="28" fill="#5cb846"/><circle cx="20" cy="60" r="8" fill="#e33"/><circle cx="-15" cy="65" r="7" fill="#e33"/><circle cx="8" cy="22" r="7" fill="#e33"/></g>
+      <g transform="translate(620 150)"><rect x="-5" y="30" width="10" height="45" fill="#7a4a22"/><circle cx="0" cy="25" r="28" fill="#5cb846"/></g>
+      <g transform="translate(960 160)"><rect x="-5" y="30" width="10" height="45" fill="#7a4a22"/><circle cx="0" cy="25" r="26" fill="#4fa23a"/></g>
+      <g fill="#f4e2bd" stroke="#c9a46a" stroke-width="2">
+        <rect x="0" y="250" width="1000" height="8" rx="3"/><rect x="0" y="270" width="1000" height="8" rx="3"/><rect x="5" y="238" width="10" height="52" rx="3"/><rect x="55" y="238" width="10" height="52" rx="3"/><rect x="105" y="238" width="10" height="52" rx="3"/><rect x="155" y="238" width="10" height="52" rx="3"/><rect x="205" y="238" width="10" height="52" rx="3"/><rect x="255" y="238" width="10" height="52" rx="3"/><rect x="305" y="238" width="10" height="52" rx="3"/><rect x="355" y="238" width="10" height="52" rx="3"/><rect x="405" y="238" width="10" height="52" rx="3"/><rect x="455" y="238" width="10" height="52" rx="3"/><rect x="505" y="238" width="10" height="52" rx="3"/><rect x="555" y="238" width="10" height="52" rx="3"/><rect x="605" y="238" width="10" height="52" rx="3"/><rect x="655" y="238" width="10" height="52" rx="3"/><rect x="705" y="238" width="10" height="52" rx="3"/><rect x="755" y="238" width="10" height="52" rx="3"/><rect x="805" y="238" width="10" height="52" rx="3"/><rect x="855" y="238" width="10" height="52" rx="3"/><rect x="905" y="238" width="10" height="52" rx="3"/><rect x="955" y="238" width="10" height="52" rx="3"/>
+      </g>
+      <path d="M0 300 V285 H1000 V300 Z" fill="#67b844"/>
+    </svg>
+    <div class="deco-cloud" style="top:14%;animation-duration:70s;animation-delay:-20s">☁️</div>
+    <div class="deco-cloud" style="top:26%;font-size:clamp(28px,5vw,46px);animation-duration:95s;animation-delay:-60s">☁️</div>
+    <div class="bird-deco" style="top:20%">〰</div>
+    <div id="sun" class="big" title="Sun">☀️</div>
+    <div id="cloud" class="big" title="Rain cloud">☁️</div>
+    <div id="basket">🧺 <span id="count">0</span></div>
+  </div>
+  <div id="soil"></div>
+  <div id="bar"></div>
+</div>
+<div id="tutBg"></div>
+<div id="hand">👆</div>
+<div id="tip"></div>
+<div id="menu" class="screen"><h1>🌻 My Little Garden 🥕</h1><div id="levels"></div></div>
+<div id="win" class="screen"><div class="card"><div class="big1">🎉</div><div class="wstars"></div><div class="row"></div></div></div>
+<div id="confirm"><div><button class="btn" id="yes">✅</button><button class="btn" id="no">❌</button></div></div>
+
+<script>
+const NAMES = {
+  '🍓': 'strawberries', '🥕': 'a carrot', '🍅': 'a tomato', '🍉': 'a watermelon', '🌽': 'corn',
+  '🎃': 'a pumpkin', '🍎': 'an apple', '🥦': 'broccoli', '🍆': 'an eggplant', '🫐': 'blueberries',
+  '🍐': 'a pear', '🍒': 'cherries', '🍋': 'a lemon', '🍇': 'grapes', '🍌': 'a banana', '🍊': 'an orange',
+  '🍑': 'a peach', '🥔': 'a potato', '🫑': 'a pepper', '🥒': 'a cucumber', '🥬': 'lettuce', '🧅': 'an onion',
+};
+const SEEDS = Object.keys(NAMES);
+const FRUIT = SEEDS; // everything in the garden is food
+const BIG = ['🍉', '🎃'];
+const STAGES = ['🟤', '🌱', '🌿']; // then the final emoji
+// Only farm animals that like to eat fruits and vegetables
+const FLYERS = [];
+const WALKERS = ['🐄', '🐖', '🐑', '🐐', '🐎', '🐓', '🦃', '🐇'];
+const ANIMAL_NAMES = { '🐄': 'a cow', '🐖': 'a piggy', '🐑': 'a sheep', '🐐': 'a goat', '🐎': 'a horse',
+  '🐓': 'a rooster', '🦃': 'a turkey', '🐇': 'a bunny' };
+const ANIMAL_SOUND = { '🐄': 'Moo!', '🐖': 'Oink oink!', '🐑': 'Baa!', '🐐': 'Meh-eh-eh!', '🐎': 'Neigh!',
+  '🐓': 'Cock-a-doodle-doo!', '🦃': 'Gobble gobble!' };
+const soil = document.getElementById('soil');
+const sky = document.getElementById('sky');
+const bar = document.getElementById('bar');
+const countEl = document.getElementById('count');
+
+let state = JSON.parse(localStorage.getItem('garden') || 'null') || { plants: [], basket: 0 };
+state.plants = state.plants.filter(p => NAMES[p.type]); // drop old flowers/trees
+let tool = 'seed:🍓';
+let muted = false;
+
+// ---------- sound ----------
+let ac;
+function tone(freq, dur = .15, type = 'sine', delay = 0) {
+  if (muted) return;
+  ac = ac || new (window.AudioContext || window.webkitAudioContext)();
+  const o = ac.createOscillator(), g = ac.createGain();
+  o.type = type; o.frequency.value = freq;
+  const t = ac.currentTime + delay;
+  g.gain.setValueAtTime(.0001, t);
+  g.gain.exponentialRampToValueAtTime(.25, t + .02);
+  g.gain.exponentialRampToValueAtTime(.0001, t + dur);
+  o.connect(g).connect(ac.destination); o.start(t); o.stop(t + dur + .05);
+}
+const sfx = {
+  plant: () => { tone(330); tone(440, .15, 'sine', .08); },
+  bloop: () => { tone(500, .1); tone(750, .15, 'sine', .07); },
+  bloom: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, .25, 'triangle', i * .1)),
+  pick: () => { tone(880, .1, 'square'); tone(1175, .15, 'triangle', .08); },
+  sparkle: () => [1200, 1500, 1800, 1500].forEach((f, i) => tone(f, .12, 'sine', i * .07)),
+  rain: () => { for (let i = 0; i < 8; i++) tone(300 + Math.random() * 400, .08, 'sine', i * .12); },
+};
+function say(text) {
+  if (muted || !window.speechSynthesis) return;
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(text); u.rate = .9; u.pitch = 1.4;
+  speechSynthesis.speak(u);
+}
+
+// ---------- toolbar ----------
+function buildBar() {
+  bar.innerHTML = '';
+  const add = (id, emoji, label) => {
+    const b = document.createElement('button');
+    b.className = 'btn' + (tool === id ? ' on' : '');
+    b.textContent = emoji; b.title = label;
+    b.onclick = () => clickTool(id, label);
+    bar.appendChild(b);
+  };
+  const seedRow = document.createElement('div'); seedRow.id = 'seeds';
+  bar.appendChild(seedRow);
+  const tools = document.createElement('div'); tools.id = 'tools';
+  bar.appendChild(tools);
+  let target = seedRow;
+  const add2 = (...a) => { add(...a); target.appendChild(bar.lastChild); };
+  seedList.forEach(s => add2('seed:' + s, s, 'Plant ' + nameOf(s)));
+  target = tools;
+  add2('water', '💧', 'Water');
+  add2('harvest', '🧺', 'Pick');
+  add2('help', '❓', 'How to play');
+  add2('mute', muted ? '🔇' : '🔊', 'Sound');
+  add2('reset', '🔄', 'New garden');
+  add2('home', '🏠', 'Levels');
+  const on = seedRow.querySelector('.on'); if (on) on.scrollIntoView({ block: 'nearest', inline: 'center' });
+}
+function nameOf(s) { return NAMES[s]; }
+function clickTool(id, label) {
+  if (id === 'mute') { muted = !muted; if (muted && window.speechSynthesis) speechSynthesis.cancel(); buildBar(); return; }
+  if (id === 'help') { tutorial(); return; }
+  if (id === 'home') { openMenu(); return; }
+  if (id === 'reset') { document.getElementById('confirm').classList.add('show'); return; }
+  tool = id; tone(660, .08);
+  say(id.startsWith('seed:') ? 'Plant ' + nameOf(id.slice(5)) : id === 'water' ? 'Water the plants!' : 'Pick the yummy food!');
+  buildBar();
+}
+
+// ---------- plants ----------
+function emojiOf(p) { if (p.dead) return '🍂'; return p.stage < 3 ? STAGES[p.stage] : p.type; }
+function render() {
+  soil.innerHTML = '';
+  state.plants.forEach((p, i) => {
+    const el = document.createElement('div');
+    el.className = `plant s${p.stage}` + (BIG.includes(p.type) ? ' tree' : '') + (!p.dead && p.stage === 3 && FRUIT.includes(p.type) ? ' ripe' : '') + thirstClass(p) + (!p.dead && (p.sunless || 0) >= NEED_SUN ? ' needsun' : '');
+    el.style.setProperty('--pale', paleOf(p));
+    el.innerHTML = `<span class="mound"></span><span class="em">${emojiOf(p)}</span>`;
+    el.style.left = p.x + '%';
+    el.dataset.i = i;
+    soil.appendChild(el);
+  });
+  updateHud();
+  save();
+}
+function fx(emoji, x, y, parent = document.body) {
+  const f = document.createElement('div');
+  f.className = 'fx'; f.textContent = emoji;
+  f.style.left = x + 'px'; f.style.top = y + 'px';
+  parent.appendChild(f); setTimeout(() => f.remove(), 1000);
+}
+function bounce(i) {
+  const el = soil.querySelector(`[data-i="${i}"]`);
+  if (el) { el.classList.remove('bounce'); void el.offsetWidth; el.classList.add('bounce'); }
+}
+function grow(i, quiet) {
+  const p = state.plants[i];
+  if (p.stage >= 3) return false;
+  p.stage++;
+  render(); bounce(i);
+  if (p.stage === 3) {
+    if (!quiet) { sfx.bloom(); say('Yummy! ' + NAMES[p.type].replace(/^an? /, '') + '! Pick it!'); }
+    if (Math.random() < VISIT_CHANCE) spawnVisitor();
+  } else if (!quiet) sfx.bloop();
+  return true;
+}
+
+soil.addEventListener('pointerdown', e => {
+  const rect = soil.getBoundingClientRect();
+  const plantEl = e.target.closest('.plant');
+  if (plantEl) {
+    const i = +plantEl.dataset.i, p = state.plants[i];
+    if (p.dead) {
+      state.plants.splice(i, 1); tone(300, .2, 'triangle'); tone(220, .3, 'triangle', .15);
+      fx('🍂', e.clientX - 18, e.clientY - 40); render();
+      say('Oh no! It was too thirsty. Plant a new seed and give it water!');
+      return;
+    }
+    if (tool === 'water' || (tool !== 'harvest' && p.stage < 3)) {
+      const wasThirsty = (p.thirst || 0) >= THIRSTY;
+      p.thirst = 0;
+      if (wasThirsty && p.stage === 3) { render(); bounce(i); sfx.bloop(); fx('💧', e.clientX - 18, e.clientY - 40); say('Thank you!'); return; }
+      if (wasThirsty) say('Thank you!');
+    }
+    if (tool === 'harvest' || (p.stage === 3 && FRUIT.includes(p.type) && tool !== 'water')) {
+      if (p.stage === 3 && FRUIT.includes(p.type)) {
+        p.stage = 1; state.basket++; sfx.pick(); fx(p.type, e.clientX - 18, e.clientY - 40);
+        render(); bounce(i); onPicked(p.type);
+      } else { bounce(i); tone(300, .1); }
+      return;
+    }
+    if (p.stage < 3 && paleOf(p) >= 1) { bounce(i); tone(300, .1); say('It needs sunshine to grow! Tap the sun!'); return; }
+    if (p.stage < 3) { grow(i); fx('💧', e.clientX - 18, e.clientY - 40); }
+    else { bounce(i); sfx.sparkle(); fx('💖', e.clientX - 18, e.clientY - 40); }
+    return;
+  }
+  if (!tool.startsWith('seed:')) { say(tool === 'water' ? 'Tap a plant to water it!' : 'Tap the food to pick it!'); return; }
+  const x = Math.max(4, Math.min(96, (e.clientX - rect.left) / rect.width * 100));
+  if (state.plants.some(p => Math.abs(p.x - x) < 6)) { tone(250, .1); return; }
+  if (state.plants.length >= 14) { say('The garden is full!'); return; }
+  state.plants.push({ type: tool.slice(5), x, stage: 0 });
+  sfx.plant(); render(); bounce(state.plants.length - 1);
+  if (state.plants.length === 1) say('Now water it!');
+});
+
+// ---------- thirst: plants need water or they dry up ----------
+let THIRSTY = 30, WILTED = 50, DEAD = 70; // seconds of play time without water
+function thirstClass(p) {
+  if (p.dead) return ' dead';
+  const t = p.thirst || 0;
+  return t >= WILTED ? ' thirsty wilted' : t >= THIRSTY ? ' thirsty' : '';
+}
+let lastWarn = 0;
+let NEED_SUN = 35, FULL_PALE = 30; // after 35s without sun, color fades away over 30s
+function paleOf(p) { return p.dead ? 0 : Math.max(0, Math.min(1, ((p.sunless || 0) - NEED_SUN) / FULL_PALE)).toFixed(2); }
+setInterval(() => {
+  if (document.hidden || tutOn || paused() || !state.plants.length) return;
+  let changed = false;
+  state.plants.forEach(p => {
+    if (p.dead) return;
+    const sunBefore = (p.sunless || 0) >= NEED_SUN;
+    p.sunless = (p.sunless || 0) + 1;
+    if (!sunBefore && p.sunless >= NEED_SUN) {
+      changed = true;
+      if (Date.now() - lastWarn > 6000) { lastWarn = Date.now(); say(`The ${NAMES[p.type].replace(/^an? /, '')} needs sunshine! Tap the sun!`); }
+    }
+    const before = thirstClass(p);
+    p.thirst = (p.thirst || 0) + 1;
+    if (p.thirst >= DEAD) {
+      p.dead = true; losses++;
+      tone(330, .25, 'triangle'); tone(262, .4, 'triangle', .2);
+      say(`Oh no! The ${NAMES[p.type].replace(/^an? /, '')} dried up!`);
+    } else if (thirstClass(p) !== before) {
+      if (Date.now() - lastWarn > 6000) {
+        lastWarn = Date.now();
+        say(p.thirst >= WILTED ? `Help! The ${NAMES[p.type].replace(/^an? /, '')} needs water now!` : `The ${NAMES[p.type].replace(/^an? /, '')} is thirsty!`);
+      }
+    }
+    if (thirstClass(p) !== before) changed = true;
+  });
+  if (changed) render();
+  else {
+    soil.querySelectorAll('.plant').forEach(el => { const p = state.plants[+el.dataset.i]; if (p) el.style.setProperty('--pale', paleOf(p)); });
+    save();
+  }
+}, 1000);
+
+// ---------- sun & rain ----------
+document.getElementById('sun').onclick = () => {
+  sfx.sparkle();
+  const hadPale = state.plants.some(p => !p.dead && (p.sunless || 0) >= NEED_SUN);
+  state.plants.forEach(p => { p.sunless = 0; });
+  render();
+  say(hadPale ? 'Sunshine! Look, the colors are back!' : 'Sunshine!');
+  soil.querySelectorAll('.plant').forEach(el => {
+    const r = el.getBoundingClientRect();
+    fx('✨', r.left + r.width / 2 - 18, r.top - 10);
+  });
+};
+let raining = false;
+document.getElementById('cloud').onclick = () => {
+  if (raining) return;
+  raining = true; sky.classList.add('raining'); sfx.rain(); say('Rain, rain!');
+  for (let k = 0; k < 40; k++) setTimeout(() => {
+    const d = document.createElement('div');
+    d.className = 'drop'; d.textContent = '💧';
+    d.style.left = Math.random() * 100 + '%';
+    sky.appendChild(d); setTimeout(() => d.remove(), 1300);
+  }, k * 50);
+  setTimeout(() => {
+    state.plants.forEach((p, i) => { if (!p.dead) { p.thirst = 0; grow(i, true); } }); render();
+    sfx.bloop(); sky.classList.remove('raining'); raining = false;
+  }, 2200);
+};
+
+// ---------- visitors (farm animals that walk around) ----------
+const pick = a => a[Math.floor(Math.random() * a.length)];
+// size: relative to the cow; speed: px per second at size 1; hop: bunnies hop instead of walk
+const BODY = {
+  '🐄': { size: 1.0,  speed: 35 }, '🐎': { size: 1.05, speed: 55 },
+  '🐖': { size: .7,   speed: 40 }, '🐑': { size: .65, speed: 38 }, '🐐': { size: .62, speed: 48, facesRight: true },
+  '🦃': { size: .5,   speed: 42 }, '🐓': { size: .42, speed: 50 },
+  '🐇': { size: .34,  speed: 75, hop: true },
+};
+
+// ---------- hand-drawn farm animals (side view, facing left) with legs that move ----------
+// viewBox 0 0 120 90, ground at y = 88. Legs: class "a"/"b" swing in opposite steps.
+function leg(x, hip, len, w, color, hoof, cls) {
+  return `<g class="leg ${cls}"><rect x="${x - w / 2}" y="${hip}" width="${w}" height="${len}" rx="${w / 2}" fill="${color}"/>` +
+    (hoof ? `<rect x="${x - w / 2 - .5}" y="${hip + len - 4}" width="${w + 1}" height="4.5" rx="1.5" fill="${hoof}"/>` : '') + `</g>`;
+}
+function birdLeg(x, hip, len, color, cls) {
+  return `<g class="leg ${cls}"><rect x="${x - 1.5}" y="${hip}" width="3" height="${len}" fill="${color}"/>` +
+    `<path d="M${x - 7} ${hip + len} L${x + 3} ${hip + len}" stroke="${color}" stroke-width="3" stroke-linecap="round"/></g>`;
+}
+// four legs: far legs darker & behind the body, near legs in front (diagonal walking gait)
+function fourLegs(fx, bx, hip, len, w, c, hoof) {
+  const far = `<g style="filter:brightness(.75)">${leg(fx + 5, hip, len, w, c, hoof, 'b')}${leg(bx + 5, hip, len, w, c, hoof, 'a')}</g>`;
+  const near = leg(fx, hip, len, w, c, hoof, 'a') + leg(bx, hip, len, w, c, hoof, 'b');
+  return [far, near];
+}
+const eye = (x, y, r = 2) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#222"/><circle cx="${x - r * .35}" cy="${y - r * .35}" r="${r * .35}" fill="#fff"/>`;
+const ART = {
+  '🐄': () => { const [far, near] = fourLegs(40, 84, 62, 26, 7, '#fff', '#444'); return `${far}
+    <path class="tail" d="M96 50 Q104 60 101 74" stroke="#fff" stroke-width="2.5" fill="none"/><circle cx="101" cy="75" r="3" fill="#333"/>
+    <ellipse cx="64" cy="54" rx="34" ry="17" fill="#fff" stroke="#ddd"/>
+    <ellipse cx="62" cy="48" rx="9" ry="6" fill="#333"/><ellipse cx="82" cy="58" rx="7" ry="5" fill="#333"/><ellipse cx="46" cy="60" rx="5" ry="4" fill="#333"/>
+    <ellipse cx="68" cy="69" rx="6" ry="3.5" fill="#f5b5c0"/>${near}
+    <g class="head"><path d="M36 46 L26 36 L28 56 L40 62 Z" fill="#fff"/>
+      <path d="M22 28 q-4 -6 -1 -9 M32 28 q4 -6 1 -9" stroke="#d9c39a" stroke-width="3" fill="none" stroke-linecap="round"/>
+      <ellipse cx="26" cy="38" rx="11" ry="11" fill="#fff" stroke="#ddd"/><ellipse cx="36" cy="33" rx="6" ry="3" fill="#fff" stroke="#ccc"/>
+      <ellipse cx="29" cy="34" rx="5" ry="4" fill="#333"/>
+      <ellipse cx="19" cy="47" rx="9" ry="6.5" fill="#f5b5c0"/><circle cx="15" cy="47" r="1.3" fill="#a55"/><circle cx="21" cy="47" r="1.3" fill="#a55"/>${eye(22, 36)}</g>`; },
+  '🐎': () => { const [far, near] = fourLegs(40, 84, 54, 34, 6, '#9a5b2e', '#333'); return `${far}
+    <path class="tail" d="M95 44 Q108 52 102 78" stroke="#3b2414" stroke-width="7" fill="none" stroke-linecap="round"/>
+    <ellipse cx="64" cy="47" rx="33" ry="14" fill="#9a5b2e"/>${near}
+    <g class="head"><path d="M44 42 L28 14 L40 10 L54 38 Z" fill="#9a5b2e"/>
+      <path d="M38 9 Q50 22 54 38" stroke="#3b2414" stroke-width="6" fill="none" stroke-linecap="round"/>
+      <path d="M33 7 l3 -7 l3 7 z" fill="#9a5b2e"/>
+      <ellipse cx="24" cy="20" rx="14" ry="7" transform="rotate(32 24 20)" fill="#9a5b2e"/><ellipse cx="15" cy="27" rx="5" ry="4.5" fill="#7a4522"/>
+      <circle cx="13" cy="26" r="1.2" fill="#222"/>${eye(30, 15)}</g>`; },
+  '🐖': () => { const [far, near] = fourLegs(44, 80, 74, 14, 7, '#f4a6b8', '#c7788a'); return `${far}
+    <path class="tail" d="M92 62 q8 -4 5 -9 q-4 -4 -6 1 q-2 5 4 5" stroke="#e98aa0" stroke-width="2" fill="none"/>
+    <ellipse cx="64" cy="64" rx="30" ry="17" fill="#f4a6b8"/>${near}
+    <g class="head"><circle cx="34" cy="60" r="13" fill="#f4a6b8"/><path d="M36 48 l10 -6 l-2 12 z" fill="#e98aa0"/>
+      <ellipse cx="22" cy="64" rx="5" ry="6.5" fill="#e98aa0"/><circle cx="21" cy="62" r="1.2" fill="#a44"/><circle cx="21" cy="66.5" r="1.2" fill="#a44"/>${eye(30, 56)}</g>`; },
+  '🐑': () => { const [far, near] = fourLegs(46, 78, 70, 18, 4.5, '#333', '#222');
+    const wool = [[44,56],[54,50],[66,48],[78,50],[86,56],[88,66],[80,72],[66,74],[52,72],[44,66],[60,60],[74,60]].map(([x,y]) => `<circle cx="${x}" cy="${y}" r="10" fill="#f3efe6" stroke="#e2dccf"/>`).join('');
+    return `${far}<circle class="tail" cx="95" cy="60" r="5" fill="#f3efe6" stroke="#e2dccf"/>${wool}${near}
+    <g class="head"><ellipse cx="32" cy="58" rx="8" ry="11" transform="rotate(25 32 58)" fill="#3a3a3a"/>
+      <ellipse cx="40" cy="52" rx="6" ry="3" fill="#3a3a3a"/><circle cx="36" cy="48" r="6" fill="#f3efe6"/>
+      <circle cx="31" cy="56" r="1.8" fill="#fff"/><circle cx="30.6" cy="56" r="1" fill="#000"/></g>`; },
+  '🐐': () => { const [far, near] = fourLegs(46, 78, 64, 24, 5, '#c9a07a', '#444'); return `${far}
+    <path class="tail" d="M88 52 l7 -7" stroke="#c9a07a" stroke-width="4" stroke-linecap="round"/>
+    <ellipse cx="64" cy="57" rx="26" ry="12" fill="#c9a07a"/>${near}
+    <g class="head"><path d="M46 52 L36 34 L44 30 L54 48 Z" fill="#c9a07a"/>
+      <path d="M38 28 Q44 16 54 22" stroke="#6b5a48" stroke-width="3.5" fill="none" stroke-linecap="round"/>
+      <ellipse cx="32" cy="36" rx="10" ry="6" transform="rotate(30 32 36)" fill="#c9a07a"/><ellipse cx="44" cy="34" rx="6" ry="2.5" fill="#b38a64"/>
+      <path d="M27 42 l-2 10 l6 -7 z" fill="#8a7560"/><circle cx="25" cy="39" r="1.1" fill="#222"/>${eye(34, 32, 1.8)}</g>`; },
+  '🐓': () => `${birdLeg(56, 66, 20, '#f0a030', 'b')}${birdLeg(64, 66, 20, '#f0a030', 'a')}
+    <g class="tail"><path d="M74 54 Q96 22 98 52" fill="#1d6b4a"/><path d="M74 58 Q100 36 94 62" fill="#123"/><path d="M72 58 Q92 46 88 68" fill="#2a8a5e"/></g>
+    <ellipse cx="60" cy="56" rx="18" ry="14" fill="#b5462b"/><ellipse cx="64" cy="56" rx="10" ry="7" fill="#7a2e1c"/>
+    <g class="head"><path d="M42 54 L40 34 L52 34 L54 50 Z" fill="#e0a030"/><circle cx="45" cy="32" r="8" fill="#e0a030"/>
+      <path d="M40 25 q2 -7 5 -2 q3 -6 5 0 q3 -4 4 3 z" fill="#e02a2a"/><path d="M37 31 l-7 3 l7 2 z" fill="#f5c030"/>
+      <ellipse cx="39" cy="39" rx="2.5" ry="4" fill="#e02a2a"/>${eye(43, 30, 1.7)}</g>`,
+  '🦃': () => `${birdLeg(56, 68, 18, '#c98f7a', 'b')}${birdLeg(64, 68, 18, '#c98f7a', 'a')}
+    <g class="tail">${[-60,-35,-10,15,40,65].map((a, i) => `<ellipse cx="80" cy="34" rx="7" ry="24" transform="rotate(${a} 80 56)" fill="${i % 2 ? '#a0682e' : '#5e3a1c'}" stroke="#e8c070"/>`).join('')}</g>
+    <ellipse cx="62" cy="58" rx="19" ry="15" fill="#5e3a1c"/><ellipse cx="66" cy="58" rx="10" ry="8" fill="#4a2c14"/>
+    <g class="head"><path d="M46 56 Q40 44 44 32" stroke="#9bb0c0" stroke-width="5" fill="none"/><circle cx="43" cy="30" r="6" fill="#9bb0c0"/>
+      <path d="M37 29 l-6 2 l6 2 z" fill="#e8c070"/><path d="M38 33 q-3 8 1 10 q3 -4 1 -10" fill="#e02a2a"/>${eye(42, 28, 1.6)}</g>`,
+  '🐇': () => `<g class="bunny"><g class="backleg"><ellipse cx="76" cy="80" rx="11" ry="7" fill="#cfc8c0"/><ellipse cx="72" cy="86" rx="10" ry="3" fill="#bfb6ac"/></g>
+    ${leg(54, 76, 10, 5, '#d9d4cf', '', 'a')}
+    <ellipse cx="68" cy="72" rx="18" ry="13" fill="#d9d4cf"/><circle class="tail" cx="86" cy="68" r="5" fill="#fff"/>
+    <g class="head"><ellipse cx="50" cy="44" rx="4" ry="14" transform="rotate(-12 50 44)" fill="#d9d4cf"/><ellipse cx="50" cy="44" rx="2" ry="10" transform="rotate(-12 50 44)" fill="#f2b8c6"/>
+      <ellipse cx="56" cy="46" rx="4" ry="13" transform="rotate(10 56 46)" fill="#cfc8c0"/>
+      <circle cx="48" cy="62" r="10" fill="#d9d4cf"/><circle cx="39" cy="63" r="2" fill="#f28aa0"/>${eye(46, 59, 1.8)}</g></g>`,
+};
+const ART_SCALE = { '🐄': .95, '🐎': 1, '🐖': .78, '🐑': .8, '🐐': .8, '🐓': .55, '🦃': .62, '🐇': .55 };
+function animalSVG(e) {
+  const k = ART_SCALE[e] || .8, bird = e === '🐓' || e === '🦃';
+  return `<svg viewBox="0 0 120 90"><g class="${bird ? 'bird' : ''}" transform="translate(60 88) scale(${k}) translate(-60 -88)">${ART[e]()}</g></svg>`;
+}
+
+const animals = [];
+function groundBox() {
+  const g = document.getElementById('game').getBoundingClientRect(), s = soil.getBoundingClientRect();
+  return { top: s.top - g.top + s.height * .12, bottom: s.top - g.top + s.height * .62, width: g.width, soilH: s.height };
+}
+function sizeFor(a) {
+  const gb = groundBox();
+  const depth = (a.y - gb.top) / (gb.bottom - gb.top); // 0 = far, 1 = near
+  return Math.max(40, gb.soilH * .55 * (.8 + depth * .3));
+}
+function newTarget(a) {
+  const gb = groundBox();
+  a.tx = 30 + Math.random() * (gb.width - 60);
+  a.ty = gb.top + Math.random() * (gb.bottom - gb.top);
+}
+function spawnVisitor(announce = true, kind = null) {
+  if (animals.length >= MAX_ANIMALS) return;
+  const emoji = kind || pick(WALKERS), body = BODY[emoji] || { size: .5, speed: 40 };
+  const gb = groundBox();
+  const v = document.createElement('div');
+  v.className = 'visitor';
+  v.innerHTML = `<div class="shadow"></div><div class="flip"><div class="body${body.hop ? ' hopper' : ''}">${animalSVG(emoji)}</div></div>`;
+  document.getElementById('game').appendChild(v);
+  const fromLeft = Math.random() < .5;
+  const a = { el: v, emoji, body, x: fromLeft ? -60 : gb.width + 60, y: gb.top + Math.random() * (gb.bottom - gb.top),
+              tx: 0, ty: 0, pause: 0, eating: false, onArrive: null };
+  newTarget(a);
+  v._a = a; animals.push(a);
+  v.addEventListener('pointerdown', e => {
+    e.stopPropagation();
+    sfx.sparkle(); fx('💛', e.clientX - 18, e.clientY - 40);
+    say(ANIMAL_SOUND[emoji] || 'Hello, ' + ANIMAL_NAMES[emoji] + '!');
+    const b = v.querySelector('.body'); b.classList.remove('happy'); void b.offsetWidth; b.classList.add('happy');
+  });
+  if (announce) setTimeout(() => say('Look! ' + ANIMAL_NAMES[emoji] + '!'), 1600);
+}
+let lastT = performance.now();
+function animalLoop(t) {
+  const dt = Math.min(.05, (t - lastT) / 1000); lastT = t;
+  for (let k = animals.length - 1; k >= 0; k--) {
+    const a = animals[k];
+    if (!a.el.isConnected) { animals.splice(k, 1); continue; }
+    const size = sizeFor(a);
+    const bodyEl = a.el.querySelector('.body');
+    if (a.pause > 0) {
+      a.pause -= dt;
+      a.el.classList.remove('walking');
+    } else {
+      const dx = a.tx - a.x, dy = a.ty - a.y, dist = Math.hypot(dx, dy);
+      const step = a.body.speed * (size / 60) * dt * 1.4 * WALK * (a.eating ? RUSH : 1);
+      if (dist <= step) {
+        a.x = a.tx; a.y = a.ty;
+        a.el.classList.remove('walking');
+        if (a.onArrive) { const f = a.onArrive; a.onArrive = null; f(); }
+        else {
+          a.pause = 1 + Math.random() * 3;
+          a.el.classList.toggle('grazing', Math.random() < .5);
+          newTarget(a);
+        }
+      } else {
+        a.x += dx / dist * step; a.y += dy / dist * step;
+        a.el.classList.add('walking'); a.el.classList.remove('grazing');
+        if (Math.abs(dx) > 2) a.el.classList.toggle('right', (dx > 0) !== !!a.body.facesRight);
+      }
+    }
+    // step speed matches body size: small animals take quick little steps
+    const stepT = ((a.body.hop ? .45 : .3 + a.body.size * .4) / Math.sqrt(WALK * (a.eating ? RUSH : 1))).toFixed(3) + 's';
+    bodyEl.style.animationDuration = a.body.hop ? stepT : 'calc(' + stepT + ' / 2)';
+    a.el.style.setProperty('--step', stepT);
+    const w = size * 4 / 3;
+    a.el.style.width = w + 'px'; a.el.style.height = size + 'px';
+    a.el.style.transform = `translate(${a.x - w / 2}px, ${a.y - size}px)`;
+    a.el.style.zIndex = Math.min(28, 5 + Math.round(a.y / 40));
+  }
+  requestAnimationFrame(animalLoop);
+}
+requestAnimationFrame(animalLoop);
+
+// ---------- animals sneak a snack ----------
+function sneakSnack() {
+  const ripe = state.plants.map((p, i) => i).filter(i => !state.plants[i].dead && state.plants[i].stage === 3 && FRUIT.includes(state.plants[i].type));
+  const free = animals.filter(a => !a.eating && a.el.isConnected);
+  if (!ripe.length || !free.length || tutOn) return;
+  const i = pick(ripe), a = pick(free), p = state.plants[i];
+  const plantEl = soil.querySelector(`[data-i="${i}"]`);
+  if (!plantEl) return;
+  const g = document.getElementById('game').getBoundingClientRect(), r = plantEl.getBoundingClientRect();
+  a.eating = true; a.pause = 0; a.el.classList.remove('grazing');
+  // walk up beside the plant, on the side the animal is coming from
+  const side = a.x < r.left - g.left ? -1 : 1;
+  a.tx = r.left - g.left + r.width / 2 + side * (sizeFor(a) * .55);
+  a.ty = r.bottom - g.top + 2;
+  a.onArrive = () => {
+    a.el.classList.toggle('right', (side < 0) !== !!a.body.facesRight);
+    a.el.classList.add('grazing');
+    a.pause = .8;
+    setTimeout(() => {
+      a.eating = false; a.el.classList.remove('grazing'); newTarget(a);
+      if (state.plants[i] !== p || p.stage !== 3) return; // picked in time!
+      p.stage = 1; losses++; render(); bounce(i);
+      tone(400, .08, 'square'); tone(350, .08, 'square', .15); tone(400, .08, 'square', .3);
+      fx('😋', r.left + r.width / 2 - 18, r.top - 20);
+      say(`Oh! ${ANIMAL_NAMES[a.emoji]} ate the ${NAMES[p.type].replace(/^an? /, '')}! Yum! Water it to grow more!`);
+    }, 500);
+  };
+}
+let snackClock = 0;
+setInterval(() => {
+  if (!SNACK_EVERY || paused()) return;
+  if (++snackClock >= SNACK_EVERY) { snackClock = 0; sneakSnack(); }
+}, 1000);
+
+// ---------- how to play ----------
+const hand = document.getElementById('hand'), tip = document.getElementById('tip'), tutBg = document.getElementById('tutBg');
+function pointAt(el, dx = 0, dy = 0) {
+  const r = el.getBoundingClientRect();
+  hand.style.display = 'block';
+  hand.style.left = r.left + r.width / 2 - 25 + dx + 'px';
+  hand.style.top = r.top + r.height / 2 + dy + 'px';
+}
+function soilSpot() {
+  let s = document.getElementById('soilSpot');
+  if (!s) { s = document.createElement('div'); s.id = 'soilSpot'; s.style.cssText = 'position:absolute;left:50%;bottom:35%;width:1px;height:1px'; }
+  soil.appendChild(s); return s;
+}
+let tutTimer = null, tutOn = false;
+function endTutorial() {
+  tutOn = false; clearTimeout(tutTimer);
+  hand.style.display = tip.style.display = tutBg.style.display = 'none';
+  document.querySelectorAll('.glow').forEach(g => g.classList.remove('glow'));
+  localStorage.setItem('tutDone', '1');
+  idleReset();
+}
+function tutorial() {
+  const steps = [
+    [() => bar.querySelector('#seeds .btn'), '🍓 🥕 🍎', 'Pick a seed!'],
+    [() => soilSpot(), '👆 🟫', 'Tap the ground to plant it!'],
+    [() => bar.querySelector('[title=Water]'), '💧', 'Take the water!'],
+    [() => soil.querySelector('.plant') || soilSpot(), '💧 🌱 ➡️ 🍓', 'Tap your plant again and again to make it grow!'],
+    [() => bar.querySelector('[title=Water]'), '💧 ❗ 🍂', "Don't forget the water, or your plants get thirsty and dry up!"],
+    [() => document.getElementById('cloud'), '☁️ 🌧️', 'Tap the cloud for rain!'],
+    [() => document.getElementById('sun'), '☀️ 🍅', 'Plants need sunshine too! If they lose their color, tap the sun!'],
+    [() => bar.querySelector('[title=Pick]'), '🧺 🍓', 'When food is ready, pick it with the basket!'],
+    [() => null, '🐄 🐖 🐑', 'Animal friends come to visit. Tap them to say hello! But watch out, they like to snack!'],
+  ];
+  tutOn = true; let i = 0;
+  tutBg.style.display = 'block';
+  tutBg.onclick = null;
+  setTimeout(() => { tutBg.onclick = endTutorial; }, 600);
+  const next = () => {
+    document.querySelectorAll('.glow').forEach(g => g.classList.remove('glow'));
+    if (!tutOn) return;
+    if (i >= steps.length) { say('Now you try!'); endTutorial(); return; }
+    const [getEl, icons, text] = steps[i++];
+    const el = getEl();
+    if (el) { el.classList.add('glow'); pointAt(el); } else hand.style.display = 'none';
+    tip.innerHTML = `<span class="icons">${icons}</span>${text}<br><small style="font-size:.6em;opacity:.7">tap anywhere to skip ✖️</small>`;
+    tip.style.display = 'block';
+    say(text);
+    tutTimer = setTimeout(next, 3600);
+  };
+  next();
+}
+
+// ---------- idle hints: show the next thing to do ----------
+let idleTimer;
+function idleReset() {
+  clearTimeout(idleTimer);
+  if (!tutOn) { hand.style.display = 'none'; document.querySelectorAll('.glow').forEach(g => g.classList.remove('glow')); }
+  idleTimer = setTimeout(showHint, 8000);
+}
+function showHint() {
+  if (tutOn || paused()) return;
+  const plants = state.plants;
+  const thirstyIdx = plants.findIndex(p => !p.dead && (p.thirst || 0) >= THIRSTY);
+  const deadIdx = plants.findIndex(p => p.dead);
+  if (thirstyIdx < 0 && plants.some(p => !p.dead && (p.sunless || 0) >= NEED_SUN)) {
+    const el = document.getElementById('sun');
+    el.classList.add('glow'); pointAt(el, 0, 20); say('Tap the sun to bring back the colors!');
+    idleTimer = setTimeout(showHint, 10000); return;
+  }
+  if (thirstyIdx >= 0) {
+    const el = tool === 'water' ? soil.querySelectorAll('.plant')[thirstyIdx] : bar.querySelector('[title=Water]');
+    el.classList.add('glow'); pointAt(el); say(tool === 'water' ? 'Quick! Water the thirsty plant!' : 'Take the water, quick!');
+    idleTimer = setTimeout(showHint, 8000); return;
+  }
+  if (deadIdx >= 0) {
+    const el = soil.querySelectorAll('.plant')[deadIdx];
+    el.classList.add('glow'); pointAt(el); say('Tap the dry leaves to clean up!');
+    idleTimer = setTimeout(showHint, 12000); return;
+  }
+  const ripeIdx = plants.findIndex(p => !p.dead && p.stage === 3 && FRUIT.includes(p.type));
+  const growIdx = plants.findIndex(p => !p.dead && p.stage < 3);
+  let el, text;
+  if (!plants.length) {
+    if (!tool.startsWith('seed:')) { el = goalSeedBtn(); text = 'Pick a seed!'; }
+    else { el = soilSpot(); text = 'Tap the ground to plant!'; }
+  } else if (ripeIdx >= 0) {
+    el = tool === 'harvest' ? soil.querySelectorAll('.plant')[ripeIdx] : bar.querySelector('[title=Pick]');
+    text = 'Pick the yummy food!';
+  } else if (growIdx >= 0) {
+    el = tool === 'water' ? soil.querySelectorAll('.plant')[growIdx] : bar.querySelector('[title=Water]');
+    text = tool === 'water' ? 'Tap the plant to water it!' : 'Take the water!';
+  } else { el = document.getElementById('cloud'); text = 'Plant more seeds, or tap the cloud!'; }
+  if (el) { el.classList.add('glow'); pointAt(el); say(text); }
+  idleTimer = setTimeout(showHint, 12000);
+}
+['pointerdown', 'keydown'].forEach(t => document.addEventListener(t, () => { if (!tutOn) idleReset(); }, true));
+
+// ---------- reset ----------
+document.getElementById('yes').onclick = () => {
+  document.getElementById('confirm').classList.remove('show');
+  if (mode !== 'free') { startLevel(mode); return; }
+  state = { plants: [], basket: 0 };
+  document.querySelectorAll('.visitor').forEach(v => v.remove());
+  render(); tone(440); say('A new garden!');
+};
+document.getElementById('no').onclick = () => document.getElementById('confirm').classList.remove('show');
+
+// ---------- levels ----------
+const LEVELS = [
+  { seeds: ['🍓', '🥕', '🍎'], goal: { any: 3 },
+    thirst: null, sun: null, snack: 0, rush: 1, visit: 0, herd: 2, max: 3 },
+  { seeds: ['🍓', '🥕', '🍎', '🍅', '🌽', '🍉'], goal: { '🍓': 2, '🥕': 2 },
+    thirst: [40, 60, 85], sun: null, snack: 0, rush: 1, visit: .3, herd: 3, max: 5 },
+  { seeds: ['🍓', '🥕', '🍎', '🍅', '🌽', '🍉', '🎃', '🥦'], goal: { any: 6 },
+    thirst: [35, 55, 75], sun: [40, 30], snack: 15, rush: 1.6, visit: .4, walk: 1.2, herd: 4, max: 6 },
+  { seeds: ['🍓', '🥕', '🍎', '🍅', '🌽', '🍉', '🎃', '🥦', '🍐', '🍒'], goal: { '🍅': 3, '🌽': 2, '🍉': 1 },
+    thirst: [30, 50, 70], sun: [35, 30], snack: 10, rush: 3, visit: .6, walk: 1.5, herd: 5, max: 7 },
+  { seeds: null, goal: { '🍎': 3, '🥦': 3, '🍇': 2, '🍌': 2 },
+    thirst: [25, 40, 55], sun: [30, 25], snack: 7, rush: 3.6, visit: .7, walk: 1.9, herd: 6, max: 9 },
+  { seeds: null, goal: { any: 15 },
+    thirst: [20, 32, 45], sun: [25, 20], snack: 5, rush: 4.2, visit: .8, walk: 2.4, herd: 8, max: 11 },
+];
+const FREE = { seeds: null, goal: null, thirst: [30, 50, 70], sun: [35, 30], snack: 9, rush: 2.8, visit: .6, herd: 3, max: 8 };
+const LV_COLORS = ['#5cc95a', '#3ab0e8', '#f2a531', '#f06d3a', '#d94fa0', '#8a5cf0'];
+let mode = 'free', goal = null, prog = {}, losses = 0;
+let WALK = 1, seedList = SEEDS, VISIT_CHANCE = .6, MAX_ANIMALS = 8, SNACK_EVERY = 9, RUSH = 2.8;
+let starsWon = JSON.parse(localStorage.getItem('levelStars') || '{}');
+const menuEl = document.getElementById('menu'), winEl = document.getElementById('win');
+function paused() { return menuEl.classList.contains('show') || winEl.classList.contains('show'); }
+function save() { if (mode === 'free') localStorage.setItem('garden', JSON.stringify(state)); }
+function applyConfig(c) {
+  seedList = c.seeds || SEEDS;
+  [THIRSTY, WILTED, DEAD] = c.thirst || [Infinity, Infinity, Infinity];
+  [NEED_SUN, FULL_PALE] = c.sun || [Infinity, 30];
+  SNACK_EVERY = c.snack; RUSH = c.rush; WALK = c.walk || 1; VISIT_CHANCE = c.visit; MAX_ANIMALS = c.max ?? 8;
+  snackClock = 0;
+  if (!seedList.includes(tool.slice(5)) && tool.startsWith('seed:')) tool = 'seed:' + seedList[0];
+  if (!tool.startsWith('seed:')) tool = 'seed:' + seedList[0];
+}
+let herdTimers = [];
+function spawnHerd(n) {
+  herdTimers.forEach(clearTimeout);
+  // a mix of different animals, walking in one after another
+  const kinds = [...WALKERS].sort(() => Math.random() - .5);
+  herdTimers = Array.from({ length: n || 0 }, (_, k) => setTimeout(() => spawnVisitor(false, kinds[k % kinds.length]), 400 + k * 900));
+}
+function clearAnimals() {
+  herdTimers.forEach(clearTimeout); document.querySelectorAll('.visitor').forEach(v => v.remove()); }
+const plural = (e, n) => n === 1 ? NAMES[e] : NAMES[e].replace(/^an? /, '') + (/(ies|s|corn|broccoli|lettuce)$/.test(NAMES[e]) ? '' : 's');
+function goalText(g) {
+  if (g.any) return `Pick ${g.any} yummy foods!`;
+  const parts = Object.entries(g).map(([e, n]) => `${n} ${plural(e, n).replace(/^an? /, '')}`);
+  return 'Pick ' + parts.slice(0, -1).join(', ') + (parts.length > 1 ? ' and ' : '') + parts.slice(-1) + '!';
+}
+function goalIcons(g) { return (g.any ? [`🧺×${g.any}`] : Object.entries(g).map(([e, n]) => `${e}×${n}`)).map(t => `<span style="white-space:nowrap">${t}</span>`).join(" "); }
+function goalSeedBtn() {
+  if (goal && !goal.any) {
+    const need = Object.keys(goal).find(e => (prog[e] || 0) < goal[e]);
+    const b = need && bar.querySelector(`[title="Plant ${nameOf(need)}"]`);
+    if (b) return b;
+  }
+  return bar.querySelector('#seeds .btn');
+}
+function updateHud() {
+  const hud = document.getElementById('basket');
+  if (mode === 'free' || !goal) { hud.className = ''; hud.innerHTML = `🧺 <span id="count">${state.basket}</span>`; return; }
+  hud.className = 'goalhud';
+  const items = goal.any ? [['🧺', prog.any || 0, goal.any]] : Object.entries(goal).map(([e, n]) => [e, prog[e] || 0, n]);
+  hud.innerHTML = `<span class="lvtag">${mode + 1}</span>` +
+    items.map(([e, have, n]) => `<span class="gi${have >= n ? ' done' : ''}">${e}${have >= n ? '✅' : have + '/' + n}</span>`).join('');
+}
+function onPicked(type) {
+  if (mode === 'free' || !goal) { say(state.basket + '!'); return; }
+  let counted = false;
+  if (goal.any) { prog.any = (prog.any || 0) + 1; counted = true; say(prog.any + '!'); }
+  else if (goal[type] && (prog[type] || 0) < goal[type]) { prog[type] = (prog[type] || 0) + 1; counted = true; say(prog[type] + ' ' + plural(type, prog[type]).replace(/^an? /, '') + '!'); }
+  else say(goal[type] ? 'You have enough of those!' : 'Yummy! But we need something else.');
+  updateHud();
+  const done = goal.any ? prog.any >= goal.any : Object.entries(goal).every(([e, n]) => (prog[e] || 0) >= n);
+  if (counted && done) setTimeout(winLevel, 700);
+}
+function winLevel() {
+  const stars = Math.max(1, 3 - losses);
+  const lv = mode;
+  starsWon[lv] = Math.max(starsWon[lv] || 0, stars);
+  localStorage.setItem('levelStars', JSON.stringify(starsWon));
+  winEl.querySelector('.wstars').innerHTML = [0, 1, 2].map(k => `<span class="${k < stars ? '' : 'off'}" style="animation-delay:${.3 + k * .3}s">⭐</span>`).join('');
+  const row = winEl.querySelector('.row'); row.innerHTML = '';
+  const btn = (emoji, title, fn) => { const b = document.createElement('button'); b.className = 'btn'; b.textContent = emoji; b.title = title; b.onclick = fn; row.appendChild(b); };
+  btn('🏠', 'Levels', openMenu);
+  btn('🔁', 'Play again', () => startLevel(lv));
+  if (lv + 1 < LEVELS.length) btn('▶️', 'Next level', () => startLevel(lv + 1));
+  winEl.classList.add('show');
+  [523, 659, 784, 1047, 784, 1047].forEach((f, i) => tone(f, .3, 'triangle', i * .14));
+  for (let k = 0; k < 24; k++) setTimeout(() => fx(pick(['🎉', '⭐', '🎊', '✨']), Math.random() * innerWidth, innerHeight * (.3 + Math.random() * .5)), k * 60);
+  say(lv + 1 < LEVELS.length ? `You did it! ${['One', 'Two', 'Three'][stars - 1]} star${stars > 1 ? 's' : ''}! Ready for the next level?` : 'You did it! You finished all the levels! You are a super gardener!');
+}
+function startLevel(i) {
+  mode = i; goal = LEVELS[i].goal; prog = {}; losses = 0;
+  applyConfig(LEVELS[i]);
+  state = { plants: [], basket: 0 };
+  clearAnimals();
+  menuEl.classList.remove('show'); winEl.classList.remove('show');
+  buildBar(); render(); idleReset();
+  spawnHerd(LEVELS[i].herd);
+  if (!localStorage.getItem('tutDone')) { tutorial(); return; }
+  say(`Level ${i + 1}! ${goalText(goal)}`);
+}
+function startFree() {
+  mode = 'free'; goal = null; losses = 0;
+  applyConfig(FREE);
+  state = JSON.parse(localStorage.getItem('garden') || 'null') || { plants: [], basket: 0 };
+  state.plants = state.plants.filter(p => NAMES[p.type]);
+  clearAnimals();
+  menuEl.classList.remove('show'); winEl.classList.remove('show');
+  buildBar(); render(); idleReset();
+  spawnHerd(FREE.herd);
+  if (!localStorage.getItem('tutDone')) { tutorial(); return; }
+  say('Free garden! Plant anything you like!');
+}
+function openMenu() {
+  if (tutOn) endTutorial();
+  winEl.classList.remove('show');
+  const box = document.getElementById('levels'); box.innerHTML = '';
+  LEVELS.forEach((L, i) => {
+    const unlocked = i === 0 || starsWon[i - 1];
+    const b = document.createElement('button');
+    b.className = 'lvl' + (unlocked ? '' : ' locked');
+    b.title = 'Level ' + (i + 1);
+    const n = starsWon[i] || 0;
+    const dangers = (L.thirst ? '💧' : '') + (L.sun ? '☀️' : '') + (L.snack ? '🐖'.repeat(L.snack <= 5 ? 3 : L.snack <= 10 ? 2 : 1) + ((L.walk || 1) >= 1.5 ? '💨'.repeat((L.walk || 1) >= 2 ? 2 : 1) : '') : '');
+    b.innerHTML = `<div class="num" style="background:${LV_COLORS[i]}">${i + 1}</div>
+      <div class="goal">${goalIcons(L.goal)}</div>
+      <div class="stars">${[0, 1, 2].map(k => `<span class="${k < n ? '' : 'off'}">⭐</span>`).join('')}</div>
+      <div class="bugs">${'🐾'.repeat(Math.ceil(L.herd / 2))} ${dangers || '😊'}</div>`;
+    b.onclick = () => {
+      if (!unlocked) { tone(250, .15); say('Finish the level before to open this one!'); return; }
+      tone(660, .1); startLevel(i);
+    };
+    box.appendChild(b);
+  });
+  const f = document.createElement('button');
+  f.className = 'lvl free'; f.title = 'Free garden';
+  f.innerHTML = '🏡 <span style="font-size:.7em">🌱🍓🐄</span>';
+  f.onclick = () => { tone(660, .1); startFree(); };
+  box.appendChild(f);
+  menuEl.classList.add('show');
+  say('Pick a level!');
+}
+
+applyConfig(FREE);
+buildBar(); render();
+openMenu();
+</script>
+</body>
+</html>
